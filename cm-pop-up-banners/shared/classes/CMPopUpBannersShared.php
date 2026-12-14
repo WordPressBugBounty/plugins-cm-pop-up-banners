@@ -486,6 +486,30 @@ class CMPopUpBannersShared {
         return 'auto' === trim( $width ) && 'auto' === trim( $height );
     }
 
+    /**
+     * Validate campaign background colours before inserting them into inline CSS.
+     * The colour picker supports hexadecimal values and the existing transparent option.
+     *
+     * @param mixed $color Raw configured colour.
+     * @return string A safe CSS colour value.
+     */
+    private static function sanitizeBackgroundColor( $color ) {
+        $color = trim( (string) $color );
+
+        if ( 'transparent' === strtolower( $color ) ) {
+            return 'transparent';
+        }
+
+        // Older saved values may contain a hexadecimal colour without the leading '#'.
+        if ( '' !== $color && '#' !== $color[0] ) {
+            $color = '#' . $color;
+        }
+
+        $color = sanitize_hex_color( $color );
+
+        return $color ? $color : '#f0f1f2';
+    }
+
     static function getBannerContent() {
         $preContent = '';
 		if(isset(self::$widget[ '_cm_advertisement_items' ][ 0 ])) {
@@ -561,6 +585,7 @@ class CMPopUpBannersShared {
         $zindex                 = ((!empty( $widgetConfig[ 'cm-campaign-zindex' ] ) ? (intval( $widgetConfig[ 'cm-campaign-zindex' ] )) : ('100001')));
         $padding                = ((!empty( $widgetConfig[ 'cm-campaign-padding' ] ) ? (intval( $widgetConfig[ 'cm-campaign-padding' ] ) . 'px') : ('10px')));
         $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
+        $background             = self::sanitizeBackgroundColor( $background );
         $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
         $backgroundUrl          = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-url' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-url' ]) : ('')));
         $userShowMethod         = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval' ]) : ('always')));
@@ -627,9 +652,6 @@ class CMPopUpBannersShared {
         /*
          * Add support for transparent backgrounds
          */
-        if ( 'transparent' !== $background && !preg_match( "/#/", $background ) ) {
-            $background = '#' . $background;
-        }
         if ( !empty( $widgetConfig[ 'cm-campaign-widget-shape' ] ) ) {
             switch ( $widgetConfig[ 'cm-campaign-widget-shape' ] ) {
                 case 'rounded' : $banner_edges = '4px';
@@ -806,6 +828,7 @@ class CMPopUpBannersShared {
         $mobileWidth            = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
         $mobileHeight           = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
         $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
+        $background             = self::sanitizeBackgroundColor( $background );
         $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
         $backgroundUrl          = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-url' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-url' ]) : ('')));
         $userShowMethod         = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval' ]) : ('always')));
@@ -879,9 +902,6 @@ class CMPopUpBannersShared {
         /*
          * Allow for transparent background
          */
-        if ( FALSE === strpos( $background, "#" ) && 'transparent' !== $background ) {
-            $background = '#' . $background;
-        }
         switch ( $underlayType ) {
             case 'dark' : $underlayColor = 'rgba(0,0,0,0.5)';
                 break;
@@ -1117,6 +1137,7 @@ class CMPopUpBannersShared {
         $mobileWidth            = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
         $mobileHeight           = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
         $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
+        $background             = self::sanitizeBackgroundColor( $background );
         $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
         $userShowMethod         = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval' ]) : ('always')));
         $underlayType           = ((!empty( $widgetConfig[ 'cm-campaign-widget-underlay-type' ] ) ? ($widgetConfig[ 'cm-campaign-widget-underlay-type' ]) : ('dark')));

@@ -403,6 +403,34 @@ class CMPopUpBannersBackend {
         if (is_admin() && $postType == CMPopUpBannersShared::POST_TYPE && $postId && $action) {
             switch ($action) {
                 case 'export':
+                    $postId = absint($postId);
+                    $campaign = $postId ? get_post($postId) : false;
+
+                    if (
+                        !$campaign ||
+                        $campaign->post_type !== CMPopUpBannersShared::POST_TYPE ||
+                        !current_user_can('edit_post', $postId)
+                    ) {
+                        wp_die(
+                            esc_html__('You are not allowed to export this campaign.', 'cm-pop-up-banners'),
+                            '',
+                            array('response' => 403)
+                        );
+                    }
+
+                    $nonceAction = self::$exportNonceAction . '_' . $postId;
+                    $nonce = isset($_GET[self::$exportNonceField])
+                        ? sanitize_text_field(wp_unslash($_GET[self::$exportNonceField]))
+                        : '';
+
+                    if (!$nonce || !wp_verify_nonce($nonce, $nonceAction)) {
+                        wp_die(
+                            esc_html__('The export link is invalid or has expired.', 'cm-pop-up-banners'),
+                            '',
+                            array('response' => 403)
+                        );
+                    }
+
                     CMPOPFLY_Import_Export::exportHelpItems($postId);
                     break;
 
@@ -514,7 +542,7 @@ class CMPopUpBannersBackend {
             return false;
         }
         $post = get_post($campaignId);
-        if (!$post || $post->post_type !== CMPopUpBannersShared::POST_TYPE || $post->post_status == 'auto-draft' || wp_is_post_revision($campaignId) || wp_is_post_autosave($campaignId)) {
+        if (!$post || $post->post_type !== CMPopUpBannersShared::POST_TYPE || $post->post_status !== 'publish' || wp_is_post_revision($campaignId) || wp_is_post_autosave($campaignId)) {
             /*
              * Wrong post type!
              */
@@ -601,7 +629,7 @@ class CMPopUpBannersBackend {
             return false;
         }
         $post = get_post($campaignId);
-        if (!$post || $post->post_type !== CMPopUpBannersShared::POST_TYPE || $post->post_status == 'auto-draft' || wp_is_post_revision($campaignId) || wp_is_post_autosave($campaignId)) {
+        if (!$post || $post->post_type !== CMPopUpBannersShared::POST_TYPE || $post->post_status !== 'publish' || wp_is_post_revision($campaignId) || wp_is_post_autosave($campaignId)) {
             /*
              * Wrong post type!
              */
@@ -909,7 +937,20 @@ class CMPopUpBannersBackend {
             $pinOption = get_option('cm_popupflyin_json_api_pinprotect', false);
             $pin = !empty($pinOption) ? '&pin=' . $pinOption : '';
             $actions['cm_json'] = '<a href="' . admin_url('admin-ajax.php?action=cm_popupflyin_json_api&help_id=' . $post->ID . $pin) . '" target="_blank">JSON API</a>';
-            $actions['cm_export'] = '<a href="' . admin_url('edit.php?post_type=cm-ad-item&post_id=' . $post->ID . '&cm-action=export') . '">Export</a>';
+            $exportUrl = add_query_arg(
+                array(
+                    'post_type' => CMPopUpBannersShared::POST_TYPE,
+                    'post_id'   => absint($post->ID),
+                    'cm-action' => 'export',
+                ),
+                admin_url('edit.php')
+            );
+            $exportUrl = wp_nonce_url(
+                $exportUrl,
+                self::$exportNonceAction . '_' . absint($post->ID),
+                self::$exportNonceField
+            );
+            $actions['cm_export'] = '<a href="' . esc_url($exportUrl) . '">Export</a>';
             $actions['popupflyin_preview'] = '<a href="' . admin_url('admin-ajax.php?action=cm_popupflyin_preview&campaign_id=' . $post->ID) . '" target="_blank">Preview</a>';
             unset($actions['preview']);
             unset($actions['view']);
@@ -1562,22 +1603,32 @@ class CMPopUpBannersBackend {
             $pages = $query->get_posts();
             if (!empty($pages)) {
                 foreach ($pages as $pageId) {
-                    update_post_meta($pageId, CMPopUpBannersShared::CMPOPFLY_SELECTED_AD_ITEM, '-1');
+                    $pageId = absint($pageId);
+                    if ($pageId && current_user_can('edit_post', $pageId)) {
+                        update_post_meta($pageId, CMPopUpBannersShared::CMPOPFLY_SELECTED_AD_ITEM, '-1');
+                    }
                 }
             }
 
             $cmHelpItemOptions = filter_input(INPUT_POST, '_cm_advertisement_items_custom_fields', FILTER_DEFAULT, FILTER_REQUIRE_ARRAY);
             if (!empty($cmHelpItemOptions['cm-help-item-options'])) {
                 foreach ($cmHelpItemOptions['cm-help-item-options'] as $key => $helpItemOption) {
-                    $showHelpItemPageId = intval($helpItemOption['cm-help-item-url']);
-                    if ($showHelpItemPageId) {
+                    $showHelpItemPageId = isset($helpItemOption['cm-help-item-url'])
+                        ? absint($helpItemOption['cm-help-item-url'])
+                        : 0;
+                    $selectedPage = $showHelpItemPageId ? get_post($showHelpItemPageId) : false;
+
+                    if (
+                        $selectedPage &&
+                        current_user_can('edit_post', $showHelpItemPageId)
+                    ) {
 						$checkpost = get_post($post_id);
 						if ($checkpost && $checkpost->post_parent ) {
 							$new_post_id = $checkpost->post_parent;
 						} else {
 							$new_post_id = $post_id;
 						}
-                        $result = update_post_meta($showHelpItemPageId, CMPopUpBannersShared::CMPOPFLY_SELECTED_AD_ITEM, $new_post_id);
+                        update_post_meta($showHelpItemPageId, CMPopUpBannersShared::CMPOPFLY_SELECTED_AD_ITEM, $new_post_id);
                     }
                 }
             }
