@@ -4,8 +4,8 @@ Author: CreativeMindsSolutions
 Contributors: CreativeMindsSolutions
 Tags: popup, popups, popup builder, popup maker, wp popup
 Requires at least: 5.4.0
-Tested up to: 7.0
-Stable Tag: 1.8.8
+Tested up to: 7.2
+Stable Tag: 1.8.9
 Requires PHP: 5.2.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -109,6 +109,11 @@ List of all [WordPress Plugins](https://www.cminds.com) by CreativeMinds
 6. Popup Campaign - Front-end Example
 
 == Changelog ==
+
+= 1.8.9 =
+* Fixed an issue that could allow unauthenticated visitors to display unpublished campaigns through the campaign_id URL parameter.
+* Improved CSS size validation to prevent CSS injection through campaign width, height, mobile dimensions, and bottom-page distance settings.
+* Improved campaign access validation to ensure only published campaigns or campaigns accessible to authorized editors can be displayed.
 
 = 1.8.8 =
 * Fixed an authorization issue that could allow Contributors to assign campaigns to pages they cannot edit.

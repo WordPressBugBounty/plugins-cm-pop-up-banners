@@ -1,5 +1,10 @@
 CM Pop-Up Banners - Release History
 
+= 1.8.9 =
+* Fixed an issue that could allow unauthenticated visitors to display unpublished campaigns through the campaign_id URL parameter.
+* Improved CSS size validation to prevent CSS injection through campaign width, height, mobile dimensions, and bottom-page distance settings.
+* Improved campaign access validation to ensure only published campaigns or campaigns accessible to authorized editors can be displayed.
+
 = 1.8.8 =
 * Fixed an authorization issue that could allow Contributors to assign campaigns to pages they cannot edit.
 * Prevented unpublished campaigns from appearing on the frontend through page-specific campaign assignments.

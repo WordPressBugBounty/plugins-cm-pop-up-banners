@@ -93,10 +93,22 @@ class CMPopUpBannersShared {
             }
         } elseif ( filter_input( INPUT_GET, 'campaign_id' ) ) {
             /*
-             * for preview
-             */
-            $postId = filter_input( INPUT_GET, 'campaign_id' );
-            $widget = get_post_meta( $postId );
+			 * for preview
+			 */
+			$postId   = absint( filter_input( INPUT_GET, 'campaign_id' ) );
+			$campaign = get_post( $postId );
+
+			if (
+				$postId &&
+				$campaign &&
+				$campaign->post_type === self::POST_TYPE &&
+				(
+					$campaign->post_status === 'publish' ||
+					current_user_can( 'edit_post', $campaign->ID )
+				)
+			) {
+				$widget = get_post_meta( $campaign->ID );
+			}
         } else {
             $url    = '//' . $_SERVER[ 'HTTP_HOST' ] . $_SERVER[ 'REQUEST_URI' ];
             $widget = CMPopUpBannersBackend::getWidgetForUrl( $url );
@@ -466,14 +478,6 @@ class CMPopUpBannersShared {
                 case 'popup':
 					$widgetOutput = self::getPopUpOutput();
                     break;
-				/*
-				case 'flyin':
-					$widgetOutput = self::getFlyingBottomOutput();
-                    break;
-                case 'full':
-					$widgetOutput = self::getFullScreenOutput();
-                    break;
-				*/
                 default: $widgetOutput = FALSE;
                     break;
             }
@@ -550,246 +554,7 @@ class CMPopUpBannersShared {
 			return '';
 		}
     }
-
-    static function getFlyingBottomOutput() {
-        wp_enqueue_script( 'cmpopfly-flying-bottom-core', self::$jsPath . 'flyingBottom.js', array( 'jquery' ), CMPOPFLY_VERSION );
-        wp_enqueue_script( 'cmpopfly-flying-custom', self::$jsPath . 'flyingCustom.js', array( 'jquery', 'cmpopfly-flying-bottom-core' ), CMPOPFLY_VERSION );
-        wp_enqueue_script( 'scrollspy', self::$jsPath . 'scrollspy.js', array( 'jquery' ), CMPOPFLY_VERSION );
-        wp_enqueue_style( 'cm_ouibounce_css', CMPOPFLY_PLUGIN_URL . 'shared/assets/css/ouibounce.css', array(), CMPOPFLY_VERSION );
-
-        $widget                 = self::$widget;
-        $widgetConfig           = self::$widgetConfig;
-
-		$final_array = array();
-		foreach($widgetConfig as $customFieldKey=>$customFieldValue) {
-			if(!is_array($customFieldValue)) {
-				$final_array[$customFieldKey] = cmpopupbanners_strip_tags($customFieldValue);
-			} else {
-				$final_array[$customFieldKey] = $customFieldValue;
-			}
-		}
-		$widgetConfig = $final_array;
-
-		wp_localize_script(
-        'cmpopfly-flying-custom', 'WidgetConf', array(
-            'closeTime' => isset( $widgetConfig[ 'cm-campaign-widget-close-time' ] ) ? $widgetConfig[ 'cm-campaign-widget-close-time' ] : null )
-        );
-
-        $minDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-min-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-min-device-width' ] )) : 0));
-        $maxDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-max-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-max-device-width' ] )) : 0));
-        $width                  = ((!empty( $widgetConfig[ 'cm-campaign-widget-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-width' ] : 'auto'));
-        $height                 = ((!empty( $widgetConfig[ 'cm-campaign-widget-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-height' ] : 'auto'));
-        $mobileWidthBoundary    = CMPOPFLY_Settings::get( CMPOPFLY_Settings::OPTION_MOBILE_MAX_WIDTH, '400px' );
-        $mobileWidth            = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
-        $mobileHeight           = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
-        $zindex                 = ((!empty( $widgetConfig[ 'cm-campaign-zindex' ] ) ? (intval( $widgetConfig[ 'cm-campaign-zindex' ] )) : ('100001')));
-        $padding                = ((!empty( $widgetConfig[ 'cm-campaign-padding' ] ) ? (intval( $widgetConfig[ 'cm-campaign-padding' ] ) . 'px') : ('10px')));
-        $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
-        $background             = self::sanitizeBackgroundColor( $background );
-        $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
-        $backgroundUrl          = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-url' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-url' ]) : ('')));
-        $userShowMethod         = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval' ]) : ('always')));
-        $resetTime              = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval_reset_time' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval_reset_time' ]) : (7)));
-        $delay                  = (!empty( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) && (intval( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) > 0)) ? (intval( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) * 1000) : (0);
-        $fireMethod             = (!empty( $widgetConfig[ 'cm-campaign-fire-method' ] )) ? ($widgetConfig[ 'cm-campaign-fire-method' ]) : ('pageload');
-        $countingMethod         = (!empty( $widgetConfig[ 'cm-campaign-clicks-counting-method' ] )) ? ($widgetConfig[ 'cm-campaign-clicks-counting-method' ]) : ('one');
-        $soundMethod            = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-type' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-type' ]) : ('none');
-        $customSoundPath        = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-custom-path' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-custom-path' ]) : ('');
-        $standardSound          = self::$mediaPath . self::$standardPopupSoundFilename;
-        $inactivityTime         = ((!empty( $widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ] ) ? ($widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ]) : (10)));
-        $bottomPageFireDistance = ((!empty( $widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ] ) ? ($widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ]) : (100)));
-        $fixedNumberOfTimes     = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] ) ? (intval( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] )) : (5)));
-        if ( FALSE === strpos( $bottomPageFireDistance, 'px' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $bottomPageFireDistance = str_replace( 'px', '', $bottomPageFireDistance ) . 'px';
-        }
-
-        if ( FALSE === strpos( $width, '%' ) && FALSE === strpos( $width, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $width = str_replace( 'px', '', $width ) . 'px';
-        }
-
-        if ( FALSE === strpos( $height, '%' ) && FALSE === strpos( $height, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $height = str_replace( 'px', '', $height ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileWidthBoundary, '%' ) && FALSE === strpos( $mobileWidthBoundary, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileWidthBoundary = str_replace( 'px', '', $mobileWidthBoundary ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileWidth, '%' ) && FALSE === strpos( $mobileWidth, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileWidth = str_replace( 'px', '', $mobileWidth ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileHeight, '%' ) && FALSE === strpos( $mobileHeight, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileHeight = str_replace( 'px', '', $mobileHeight ) . 'px';
-        }
-
-        /*
-         * New feature background image
-         */
-        if ( !empty( $backgroundImage ) ) {
-            $backgroundImage = 'background-image: url(\'' . $backgroundImage . '\');';
-            $backgroundImage .= 'background-size: 100% 100%;';
-        }
-
-        /*
-         * Add support for transparent backgrounds
-         */
-        if ( !empty( $widgetConfig[ 'cm-campaign-widget-shape' ] ) ) {
-            switch ( $widgetConfig[ 'cm-campaign-widget-shape' ] ) {
-                case 'rounded' : $banner_edges = '4px';
-                    break;
-                case 'sharp' : $banner_edges = '0px';
-                    break;
-                default : $banner_edges = '4px';
-            }
-        } else {
-            $banner_edges = '4px';
-        }
-
-        if ( !empty( $widgetConfig[ 'cm-campaign-widget-show-effect' ] ) ) {
-            switch ( $widgetConfig[ 'cm-campaign-widget-show-effect' ] ) {
-                case 'popin' : $show_effect = 'popin 1.0s';
-                    break;
-                case 'bounce' : $show_effect = 'bounce 1.0s';
-                    break;
-                case 'shake' : $show_effect = 'shake 1.0s';
-                    break;
-                case 'flash' : $show_effect = 'flash 0.5s';
-                    break;
-                case 'tada' : $show_effect = 'tada 1.5s';
-                    break;
-                case 'swing' : $show_effect = 'swing 1.0s';
-                    break;
-                case 'rotateIn' : $show_effect = 'rotateIn 1.0s';
-                    break;
-                default : $show_effect = 'popin 1.0s';
-            }
-        } else {
-            $show_effect = 'popin 1.0s;';
-        }
-        $custom_css = '
-            #flyingBottomAd {
-            padding: ' . $padding . ';
-            z-index: ' . $zindex . ';
-            border-radius: ' . $banner_edges . ' 0 0;
-            -moz-border-radius: ' . $banner_edges . ' 0 0;
-            -webkit-border-radius: ' . $banner_edges . ' 0 0;
-            background: ' . $background . ';
-			' . $backgroundImage . '
-            box-shadow: 0 0 20px rgba(0,0,0,.2);
-            width: ' . $width . ';
-            height: ' . $height . ';
-            position: fixed;
-            bottom: 0;
-            right: 0;
-			max-width: 85%;
-			max-height: 85%;
-            -webkit-backface-visibility: visible!important;
-            -ms-backface-visibility: visible!important;
-            backface-visibility: visible!important;
-            -webkit-animation: ' . $show_effect . ';
-            -moz-animation: ' . $show_effect . ';
-            -o-animation: ' . $show_effect . ';
-            animation: ' . $show_effect . ';
-            -webkit-transition: bottom .5s ease,background-position .5s ease;
-            transition: bottom .5s ease,background-position .5s ease;
-        }';
-
-        $current_banner = !empty( $widgetConfig[ 'cm-campaign-widget-selected-banner' ] ) ? $widgetConfig[ 'cm-campaign-widget-selected-banner' ] : 0;
-        $current_item   = maybe_unserialize( self::$widget[ '_cm_advertisement_items' ][ 0 ] );
-        $current_item   = $current_item[ 'cm-help-item-group' ][ $current_banner ][ 'banner-uuid' ];
-
-        $current_banner = $current_banner + 1;
-        $current_banner .= ' (' . $current_item . ')';
-
-        $custom_css .= '#ouibounce-modal .modal .modal-body * {
-                    max-width: 100%;
-					max-height: 100%;
-                }';
-        $custom_css .= '#ouibounce-modal .modal .modal-body *:not(iframe) {
-                    height: auto;
-                }';
-        $custom_css .= '#ouibounce-modal .modal .modal-body iframe {
-                    display: flex;
-                    align-items: center;
-                    margin-bottom: 0;
-                }';
-        if ( $fireMethod == 'pageBottom' ) {
-            $custom_css .= 'body {
-                        position: relative!important;
-                    }
-                    #cm-pop-up-banners-scrollspy-marker{
-                        width: 1px;
-                        height: 1px;
-                        background: none!important;
-                        position: absolute;
-                        bottom: ' . $bottomPageFireDistance . '
-                    }
-                    ';
-        }
-
-        if ( $mobileWidthBoundary ) {
-            $custom_css .= '@media (max-width: ' . $mobileWidthBoundary . ') {#flyingBottomAd {width: ' . $mobileWidth . '; height: ' . $mobileHeight . ';} }';
-        }
-
-        $additionalClass = '';
-        $bannerLink      = '';
-
-        if ( !empty( $backgroundUrl ) ) {
-            $bannerLink      = '<a class="cmpopfly-fullbody-link" href="' . esc_url($backgroundUrl) . '" target="_blank"></a>';
-            $additionalClass = 'linked';
-        }
-
-        wp_add_inline_style( 'cm_ouibounce_css', $custom_css );
-
-        $scriptData[ 'content' ]                = preg_replace( "/'/", "\"", self::getBannerContent() );
-        $scriptData[ 'bannerLink' ]             = $bannerLink;
-        $scriptData[ 'additionalClass' ]        = $additionalClass;
-        $scriptData[ 'showMethod' ]             = $userShowMethod;
-        $scriptData[ 'resetTime' ]              = $resetTime;
-        $scriptData[ 'secondsToShow' ]          = $delay;
-        $scriptData[ 'fireMethod' ]             = $fireMethod;
-        $scriptData[ 'minDeviceWidth' ]         = (int) $minDeviceWidth;
-        $scriptData[ 'maxDeviceWidth' ]         = (int) $maxDeviceWidth;
-        $scriptData[ 'ajaxClickUrl' ]           = admin_url( 'admin-ajax.php' . '?action=cm_popupflyin_register_click' );
-        $scriptData[ 'campaign_id' ]            = (isset( self::$widget[ 'campaign_id' ] ) ? self::$widget[ 'campaign_id' ] : '');
-        $scriptData[ 'banner_id' ]              = $current_banner;
-        $scriptData[ 'enableStatistics' ]       = self::enableStatistics();
-        $scriptData[ 'countingMethod' ]         = $countingMethod;
-        $scriptData[ 'soundMethod' ]            = $soundMethod;
-        $scriptData[ 'customSoundPath' ]        = $customSoundPath;
-        $scriptData[ 'standardSound' ]          = $standardSound;
-        $scriptData[ 'inactivityTime' ]         = $inactivityTime;
-        $scriptData[ 'showFixedNumberOfTimes' ] = $fixedNumberOfTimes;
-
-        wp_localize_script( 'cmpopfly-flying-custom', 'flyin_custom_data', $scriptData );
-        /*
-         * initialize js watchers
-         */
-        if ( !CMPopUpBannersBackend::$isPreview ) {
-
-        }
-		update_option( 'cm-campaign-show-allpages', FALSE);
-    }
-
+	
     static function getPopUpOutput() {
         $widget       = self::$widget;
         $widgetConfig = self::$widgetConfig;
@@ -822,11 +587,11 @@ class CMPopUpBannersShared {
         /*
          * banner config resolve
          */
-        $width                  = ((!empty( $widgetConfig[ 'cm-campaign-widget-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-width' ] : 'auto'));
-        $height                 = ((!empty( $widgetConfig[ 'cm-campaign-widget-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-height' ] : 'auto'));
+        $width                  = self::sanitizeCssSize((!empty( $widgetConfig[ 'cm-campaign-widget-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-width' ] : 'auto'));
+        $height                 = self::sanitizeCssSize((!empty( $widgetConfig[ 'cm-campaign-widget-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-height' ] : 'auto'));
         $mobileWidthBoundary    = '400px';
-        $mobileWidth            = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
-        $mobileHeight           = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
+        $mobileWidth            = self::sanitizeCssSize((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
+        $mobileHeight           = self::sanitizeCssSize((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
         $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
         $background             = self::sanitizeBackgroundColor( $background );
         $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
@@ -840,13 +605,13 @@ class CMPopUpBannersShared {
         $minDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-min-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-min-device-width' ] )) : 0));
         $maxDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-max-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-max-device-width' ] )) : 0));
         $fireMethod             = (!empty( $widgetConfig[ 'cm-campaign-fire-method' ] )) ? ($widgetConfig[ 'cm-campaign-fire-method' ]) : ('pageload');
-        $padding                = ((!empty( $widgetConfig[ 'cm-campaign-padding' ] ) ? (intval( $widgetConfig[ 'cm-campaign-padding' ] ) . 'px') : ('10px')));
+        $padding = self::sanitizeCssSize(!empty( $widgetConfig['cm-campaign-padding'] ) ? intval( $widgetConfig['cm-campaign-padding'] ) . 'px' : '10px', '10px');
         $countingMethod         = (!empty( $widgetConfig[ 'cm-campaign-clicks-counting-method' ] )) ? ($widgetConfig[ 'cm-campaign-clicks-counting-method' ]) : ('one');
         $soundMethod            = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-type' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-type' ]) : ('none');
         $customSoundPath        = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-custom-path' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-custom-path' ]) : ('');
         $standardSound          = self::$mediaPath . self::$standardPopupSoundFilename;
         $inactivityTime         = ((!empty( $widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ] ) ? ($widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ]) : (10)));
-        $bottomPageFireDistance = ((!empty( $widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ] ) ? ($widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ]) : (100)));
+        $bottomPageFireDistance = self::sanitizeCssSize(!empty( $widgetConfig['cm-campaign-widget-fire-method-bottom-page-fire-distance'] ) ? $widgetConfig['cm-campaign-widget-fire-method-bottom-page-fire-distance'] : '100', '100');
         $fixedNumberOfTimes     = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] ) ? (intval( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] )) : (5)));
         $closeOnUnderlayClick     = ((isset( $widgetConfig[ 'cm-campaign-widget-close-on-underlay-click' ] ) ?  $widgetConfig[ 'cm-campaign-widget-close-on-underlay-click' ]  : 1));
         if ( FALSE === strpos( $bottomPageFireDistance, 'px' ) ) {
@@ -1104,287 +869,18 @@ class CMPopUpBannersShared {
     private static function giveNewUniqueId() {
         return floor( (microtime( 1 ) * floor( rand( 1, 10 ) * rand( 1, 10 ) )) / floor( rand( 1, 10 ) * rand( 1, 10 ) ) );
     }
-
-    static function getFullScreenOutput() {
-        $widget       = self::$widget;
-        $widgetConfig = self::$widgetConfig;
-
-		$final_array = array();
-		foreach($widgetConfig as $customFieldKey=>$customFieldValue) {
-			if(!is_array($customFieldValue)) {
-				$final_array[$customFieldKey] = cmpopupbanners_strip_tags($customFieldValue);
-			} else {
-				$final_array[$customFieldKey] = $customFieldValue;
-			}
-		}
-		$widgetConfig = $final_array;
-
-        wp_enqueue_script( 'cmpopfly-popup-core', self::$jsPath . 'ouibounce.js', array( 'jquery' ) );
-        wp_enqueue_script( 'cmpopfly-popup-custom', self::$jsPath . 'popupCustom.js', array( 'jquery', 'cmpopfly-popup-core' ), '456' );
-        wp_enqueue_script( 'scrollspy', self::$jsPath . 'scrollspy.js', array( 'jquery' ) );
-        wp_enqueue_style( 'cm_ouibounce_css', CMPOPFLY_PLUGIN_URL . 'shared/assets/css/ouibounce.css' );
-        wp_localize_script(
-        'cmpopfly-popup-custom', 'WidgetConf', array(
-            'closeTime' => isset( $widgetConfig[ 'cm-campaign-widget-close-time' ] ) ? $widgetConfig[ 'cm-campaign-widget-close-time' ] : null )
-        );
-
-        /*
-         * banner config resolve
-         */
-        $width                  = ((!empty( $widgetConfig[ 'cm-campaign-widget-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-width' ] : 'auto'));
-        $height                 = ((!empty( $widgetConfig[ 'cm-campaign-widget-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-height' ] : 'auto'));
-        $mobileWidthBoundary    = '400px';
-        $mobileWidth            = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-width' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-width' ] : 'auto'));
-        $mobileHeight           = ((!empty( $widgetConfig[ 'cm-campaign-widget-mobile-height' ] ) ? $widgetConfig[ 'cm-campaign-widget-mobile-height' ] : 'auto'));
-        $background             = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-color' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-color' ]) : ('#f0f1f2')));
-        $background             = self::sanitizeBackgroundColor( $background );
-        $backgroundImage        = ((!empty( $widgetConfig[ 'cm-campaign-widget-background-image' ] ) ? ($widgetConfig[ 'cm-campaign-widget-background-image' ]) : ('')));
-        $userShowMethod         = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval' ]) : ('always')));
-        $underlayType           = ((!empty( $widgetConfig[ 'cm-campaign-widget-underlay-type' ] ) ? ($widgetConfig[ 'cm-campaign-widget-underlay-type' ]) : ('dark')));
-        $resetTime              = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval_reset_time' ] ) ? ($widgetConfig[ 'cm-campaign-widget-interval_reset_time' ]) : (7)));
-        $delay                  = (!empty( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) && (intval( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) > 0)) ? (intval( $widgetConfig[ 'cm-campaign-widget-delay-to-show' ] ) * 1000) : (0);
-        $centerVertically       = ((!empty( $widgetConfig[ 'cm-campaign-widget-center-vertically' ] ) ? ($widgetConfig[ 'cm-campaign-widget-center-vertically' ]) : false));
-        $centerHorizontally     = ((!empty( $widgetConfig[ 'cm-campaign-widget-center-horizontally' ] ) ? ($widgetConfig[ 'cm-campaign-widget-center-horizontally' ]) : false));
-        $minDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-min-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-min-device-width' ] )) : 0));
-        $maxDeviceWidth         = ((!empty( $widgetConfig[ 'cm-campaign-max-device-width' ] ) ? (intval( $widgetConfig[ 'cm-campaign-max-device-width' ] )) : 0));
-        $fireMethod             = (!empty( $widgetConfig[ 'cm-campaign-fire-method' ] )) ? ($widgetConfig[ 'cm-campaign-fire-method' ]) : ('pageload');
-        $padding                = ((!empty( $widgetConfig[ 'cm-campaign-padding' ] ) ? (intval( $widgetConfig[ 'cm-campaign-padding' ] ) . 'px') : ('10px')));
-        $countingMethod         = (!empty( $widgetConfig[ 'cm-campaign-clicks-counting-method' ] )) ? ($widgetConfig[ 'cm-campaign-clicks-counting-method' ]) : ('one');
-        $soundMethod            = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-type' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-type' ]) : ('none');
-        $customSoundPath        = (!empty( $widgetConfig[ 'cm-campaign-sound-effect-custom-path' ] )) ? ($widgetConfig[ 'cm-campaign-sound-effect-custom-path' ]) : ('');
-        $standardSound          = self::$mediaPath . self::$standardPopupSoundFilename;
-        $inactivityTime         = ((!empty( $widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ] ) ? ($widgetConfig[ 'cm-campaign-fire-method-inactive-time-delay' ]) : (10)));
-        $bottomPageFireDistance = ((!empty( $widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ] ) ? ($widgetConfig[ 'cm-campaign-widget-fire-method-bottom-page-fire-distance' ]) : (100)));
-        $fixedNumberOfTimes     = ((!empty( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] ) ? (intval( $widgetConfig[ 'cm-campaign-widget-interval_fixed_number_show_times' ] )) : (5)));
-        $closeOnUnderlayClick     = ((isset( $widgetConfig[ 'cm-campaign-widget-close-on-underlay-click' ] ) ?  $widgetConfig[ 'cm-campaign-widget-close-on-underlay-click' ]  : 1));
-
-        if ( FALSE === strpos( $bottomPageFireDistance, 'px' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $bottomPageFireDistance = str_replace( 'px', '', $bottomPageFireDistance ) . 'px';
-        }
-
-        if ( FALSE === strpos( $width, '%' ) && FALSE === strpos( $width, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $width = str_replace( 'px', '', $width ) . 'px';
-        }
-
-        if ( FALSE === strpos( $height, '%' ) && FALSE === strpos( $height, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $height = str_replace( 'px', '', $height ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileWidthBoundary, '%' ) && FALSE === strpos( $mobileWidthBoundary, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileWidthBoundary = str_replace( 'px', '', $mobileWidthBoundary ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileWidth, '%' ) && FALSE === strpos( $mobileWidth, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileWidth = str_replace( 'px', '', $mobileWidth ) . 'px';
-        }
-
-        if ( FALSE === strpos( $mobileHeight, '%' ) && FALSE === strpos( $mobileHeight, 'auto' ) ) {
-            /*
-             * Remove and readd the "px"
-             */
-            $mobileHeight = str_replace( 'px', '', $mobileHeight ) . 'px';
-        }
-        /*
-         * New feature background image
-         */
-        if ( !empty( $backgroundImage ) ) {
-            $backgroundImage = 'background-image: url(\'' . $backgroundImage . '\');';
-            $backgroundImage .= 'background-size: 100% 100%;';
-        }
-
-        /*
-         * Allow for transparent background
-         */
-        if ( FALSE === strpos( $background, "#" ) && 'transparent' !== $background ) {
-            $background = '#' . $background;
-        }
-        switch ( $underlayType ) {
-            case 'dark' : $underlayColor = 'rgba(0,0,0,0.5)';
-                break;
-            case 'light' : $underlayColor = 'rgba(0,0,0,0.2)';
-                break;
-            default : $underlayColor = 'rgba(0,0,0,0.5)';
-                break;
-        }
-        if ( !empty( $widgetConfig[ 'cm-campaign-widget-shape' ] ) ) {
-            switch ( $widgetConfig[ 'cm-campaign-widget-shape' ] ) {
-                case 'rounded' : $banner_edges = '4px';
-                    break;
-                case 'sharp' : $banner_edges = '0px';
-                    break;
-                default : $banner_edges = '4px';
-            }
-        } else {
-            $banner_edges = '4px';
-        }
-
-        if ( !empty( $widgetConfig[ 'cm-campaign-widget-show-effect' ] ) ) {
-            switch ( $widgetConfig[ 'cm-campaign-widget-show-effect' ] ) {
-                case 'popin' : $show_effect = 'popin 1.0s';
-                    break;
-                case 'bounce' : $show_effect = 'bounce 1.0s';
-                    break;
-                case 'shake' : $show_effect = 'shake 1.0s';
-                    break;
-                case 'flash' : $show_effect = 'flash 0.5s';
-                    break;
-                case 'tada' : $show_effect = 'tada 1.5s';
-                    break;
-                case 'swing' : $show_effect = 'swing 1.0s';
-                    break;
-                case 'rotateIn' : $show_effect = 'rotateIn 1.0s';
-                    break;
-                default : $show_effect = 'popin 1.0s';
-            }
-        } else {
-            $show_effect = 'popin 1.0s;';
-        }
-
-        $additional_css = '';
-        if ( $centerVertically ) {
-            $additional_css .= 'align-items: center;';
-        }
-        if ( $centerHorizontally ) {
-            $additional_css .= 'justify-content: center;';
-        }
-        /*
-         * add custom html content filter
-         */
-        self::$widgetUnderlayType = $underlayType;
-        $custom_css               = '
-            #ouibounce-modal .modal {
-                    width: ' . $width . ';
-                    min-height: ' . $height . ';
-                    height: ' . $height . ';
-                    padding: ' . $padding . ';
-                    background-color: ' . $background . ';
-					' . $backgroundImage . '
-                    z-index: 20;
-                    position: absolute;
-                    margin: auto;
-                    top: 0;
-                    right: 0;
-                    bottom: 0;
-                    left: 0;
-					display: flex;
-					overflow: visible;
-					opacity: 1;
-					max-width: 85% !important;
-					max-height: 85% !important;
-                    border-radius: ' . $banner_edges . ';
-					-webkit-animation: ' . $show_effect . ';
-					-moz-animation: ' . $show_effect . ';
-					-o-animation: ' . $show_effect . ';
-					animation: ' . $show_effect . ';
-					' . $additional_css . '
-                  }'
-        . (($underlayType != 'no') ? ('#ouibounce-modal .underlay {background-color: ' . $background . ';}') : (""))
-        . (($minDeviceWidth && strpos( $minDeviceWidth, 'px' )) ? ('@media (max-width: ' . $minDeviceWidth . ') {#ouibounce-modal.cm-popup-modal {display: none !important;}}') : (''));
-
-        $custom_css .= '#ouibounce-modal .modal .modal-body * {
-                    max-width: 100%;
-					max-height: 100%;
-                }';
-        $custom_css .= '#ouibounce-modal .modal .modal-body *:not(iframe) {
-                    height: auto;
-                }';
-        $custom_css .= '#ouibounce-modal .modal .modal-body iframe {
-                    display: flex;
-                    align-items: center;
-                }';
-        $custom_css .= '.popupflyin-close-button#close_button{
-                    top: 2em;
-                    right: 2em;
-                }';
-
-        $additionalClass = self::isAutoSize( $width, $height ) ? 'auto-size' : '';
-
-        if ( $fireMethod == 'pageBottom' ) {
-            $custom_css .= 'body {
-                        position: relative!important;
-                    }
-                    #cm-pop-up-banners-scrollspy-marker{
-                        width: 1px;
-                        height: 1px;
-                        background: none!important;
-                        position: absolute;
-                        bottom: ' . $bottomPageFireDistance . '
-                    }
-                    ';
-        }
-
-        if ( $mobileWidthBoundary ) {
-            $custom_css .= '@media (max-width: ' . $mobileWidthBoundary . ') {#ouibounce-modal .modal {width: ' . $mobileWidth . '; height: ' . $mobileHeight . ';} }';
-        }
-
-        wp_add_inline_style( 'cm_ouibounce_css', $custom_css );
-		
-		$bannerContent = preg_replace( "/\"/", "'", self::getBannerContent() );
-        $content = '<div id="ouibounce-modal" class="cm-popup-modal">
-                ' . (($underlayType != 'no') ? ('<div class="underlay"></div>') : ("")) . '
-                <div class="modal">
-                  <div class="modal-body popupflyin-clicks-area ' . $additionalClass . '">' . wp_kses_post($bannerContent) . '</div>
-                </div>
-                <div id="close_button" class="popupflyin-close-button">
-              </div></div>';
-
-        $current_banner = !empty( $widgetConfig[ 'cm-campaign-widget-selected-banner' ] ) ? $widgetConfig[ 'cm-campaign-widget-selected-banner' ] : 0;
-        $current_item   = maybe_unserialize( self::$widget[ '_cm_advertisement_items' ][ 0 ] );
-        $current_item   = $current_item[ 'cm-help-item-group' ][ $current_banner ][ 'banner-uuid' ];
-
-        $current_banner = $current_banner + 1;
-        $current_banner .= ' (' . $current_item . ')';
-
-        $scriptData                             = array();
-        $scriptData[ 'content' ]                = $content;
-        $scriptData[ 'showMethod' ]             = $userShowMethod;
-        $scriptData[ 'resetTime' ]              = $resetTime;
-        $scriptData[ 'secondsToShow' ]          = $delay;
-        $scriptData[ 'minDeviceWidth' ]         = (int) $minDeviceWidth;
-        $scriptData[ 'maxDeviceWidth' ]         = (int) $maxDeviceWidth;
-        $scriptData[ 'fireMethod' ]             = $fireMethod;
-        $scriptData[ 'ajaxClickUrl' ]           = admin_url( 'admin-ajax.php' . '?action=cm_popupflyin_register_click' );
-        $scriptData[ 'campaign_id' ]            = (isset( self::$widget[ 'campaign_id' ] ) ? self::$widget[ 'campaign_id' ] : '');
-        $scriptData[ 'banner_id' ]              = $current_banner;
-        $scriptData[ 'enableStatistics' ]       = self::enableStatistics();
-        $scriptData[ 'countingMethod' ]         = $countingMethod;
-        $scriptData[ 'soundMethod' ]            = $soundMethod;
-        $scriptData[ 'customSoundPath' ]        = $customSoundPath;
-        $scriptData[ 'standardSound' ]          = $standardSound;
-        $scriptData[ 'closeOnUnderlayClick' ]   = (bool)$closeOnUnderlayClick;
-        $scriptData[ 'inactivityTime' ]         = $inactivityTime;
-        $scriptData[ 'showFixedNumberOfTimes' ] = $fixedNumberOfTimes;
-
-        //wp_localize_script( 'cmpopfly-popup-custom', 'popup_custom_data', $scriptData );
-		wp_add_inline_script( 'cmpopfly-popup-custom', 'var popup_custom_data = ' . wp_json_encode($scriptData ) . ';' );
-		
-        /*
-         * initialize js watchers
-         */
-        if ( !CMPopUpBannersBackend::$isPreview ) {
-
-        }
-		update_option( 'cm-campaign-show-allpages', FALSE);
-    }
-
+	
     protected static function enableStatistics() {
         $statistics = CMPOPFLY_Settings::get('enable_statistics');
         return (bool) $statistics;
     }
+	
+	private static function sanitizeCssSize( $value, $default = 'auto' ) {
+		$value = trim( (string) $value );
+		if ( preg_match( '/^(auto|\d+(\.\d+)?(px|%)?)$/D', $value ) ) {
+			return $value;
+		}
+		return $default;
+	}
 
 }
